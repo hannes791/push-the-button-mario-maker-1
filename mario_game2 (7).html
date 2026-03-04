@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>Push the Button Mario Maker 1</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+    :root { --sky:#5c94fc; --ground:#5aba37; --ground-dark:#4a9a2a; --yellow:#ffe000; --red:#e52222; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:var(--sky); height:100vh; overflow:hidden; font-family:'Press Start 2P',monospace; user-select:none; }
+
+    /* CLOUDS */
+    .cloud { position:absolute; background:white; border-radius:50px; }
+    .cloud::before,.cloud::after { content:''; position:absolute; background:white; border-radius:50%; }
+    .c1{width:130px;height:42px;top:8%;left:8%;} .c1::before{width:65px;height:65px;top:-32px;left:14px;} .c1::after{width:44px;height:44px;top:-22px;left:62px;}
+    .c2{width:100px;height:34px;top:20%;left:55%;} .c2::before{width:50px;height:50px;top:-24px;left:12px;} .c2::after{width:34px;height:34px;top:-16px;left:50px;}
+    .c3{width:150px;height:48px;top:6%;left:72%;} .c3::before{width:70px;height:70px;top:-34px;left:20px;} .c3::after{width:52px;height:52px;top:-26px;left:72px;}
+    .ground { position:absolute; bottom:0; width:100%; height:90px; background:var(--ground); border-top:6px solid var(--ground-dark); }
+    .ground::before { content:''; position:absolute; top:-20px; width:100%; height:20px; background:repeating-linear-gradient(90deg,var(--ground) 0,var(--ground) 58px,var(--ground-dark) 58px,var(--ground-dark) 60px); }
+
+    /* HUD */
+    #hud { position:fixed; top:14px; left:18px; color:white; font-size:8px; line-height:2.6; text-shadow:2px 2px 0 #333; z-index:30; }
+    .coin-val { color:var(--yellow); }
+
+    /* BUTTON */
+    #btn { position:absolute; background:none; border:none; cursor:pointer; display:flex; flex-direction:column; align-items:center; z-index:20; }
+    .pixel-char { image-rendering:pixelated; width:64px; height:64px; display:block; filter:drop-shadow(3px 3px 0 rgba(0,0,0,0.4)); }
+    .char-label { font-size:7px; color:var(--yellow); text-shadow:1px 1px 0 var(--red); margin-top:5px; white-space:nowrap; }
+
+    /* COIN FX */
+    .coin-fx { position:absolute; font-size:22px; pointer-events:none; z-index:50; animation:coinUp 0.7s ease forwards; }
+    @keyframes coinUp { 0%{opacity:1;transform:translateY(0) scale(1);} 100%{opacity:0;transform:translateY(-70px) scale(0.3);} }
+
+    /* REWARD POPUP */
+    .reward-popup { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.85); border:3px solid var(--yellow); border-radius:12px; padding:16px 28px; color:var(--yellow); font-size:13px; text-align:center; z-index:300; animation:popIn 0.3s ease; pointer-events:none; }
+    @keyframes popIn { 0%{transform:translate(-50%,-50%) scale(0.5);opacity:0;} 100%{transform:translate(-50%,-50%) scale(1);opacity:1;} }
+
+    /* BOTTOM BUTTONS */
+    .bot-btn { position:fixed; padding:10px 14px; font-family:"Press Start 2P",monospace; font-size:7px; border-radius:6px; cursor:pointer; z-index:40; border-width:2px; border-style:solid; }
+    #shopBtn    { bottom:20px; left:50%; transform:translateX(-50%); background:var(--yellow); color:#333; border-color:#b8860b; font-size:10px; padding:12px 28px; }
+    #autoBtn    { display:none; bottom:20px; left:calc(50% - 180px); transform:translateX(-50%); background:#e52222; color:white; border-color:#a00; font-family:"Press Start 2P",monospace; font-size:7px; border-radius:6px; cursor:pointer; z-index:40; border-width:2px; border-style:solid; position:fixed; padding:10px 14px; }
+    #autoBtn.running { background:#5aba37; border-color:#3a8a1a; }
+    #delCoinsBtn{ bottom:20px; left:calc(50% + 80px); background:#e52222; color:white; border-color:#a00; }
+
+    /* TOP RIGHT */
+    #newAccBtn  { top:14px; right:18px; background:#f5a623; color:#333; border-color:#b8860b; position:fixed; }
+    #loadBtn    { top:54px; right:18px; background:#5c94fc; color:white; border-color:#3a6fd8; position:fixed; }
+    #saveBtn    { top:94px; right:18px; background:#5aba37; color:white; border-color:#3a8a1a; position:fixed; }
+
+    /* MODALS */
+    .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); justify-content:center; align-items:center; z-index:100; }
+    .modal.show { display:flex; }
+    .mbox { background:#16213e; border-radius:16px; padding:36px 30px; width:92%; max-width:420px; text-align:center; position:relative; }
+    .mbox.yellow { border:3px solid var(--yellow); }
+    .mbox.green  { border:3px solid #5aba37; }
+    .mbox.blue   { border:3px solid #5c94fc; }
+    .mbox.red    { border:3px solid #e52222; }
+    .mbox.orange { border:3px solid #f5a623; }
+    .mtitle { font-size:11px; margin-bottom:8px; }
+    .msub   { color:#aaa; font-size:7px; margin-bottom:18px; line-height:2.2; }
+    .mclose { position:absolute; top:12px; right:14px; background:none; border:none; color:#555; font-family:"Press Start 2P",monospace; font-size:11px; cursor:pointer; }
+    .mclose:hover { color:var(--yellow); }
+    .minput { background:#0f3460; border:2px solid #2a4a80; border-radius:8px; color:var(--yellow); font-family:"Press Start 2P",monospace; font-size:12px; padding:12px; width:100%; text-align:center; outline:none; letter-spacing:3px; margin-bottom:10px; }
+    .minput:focus { border-color:var(--yellow); }
+    .minput.error { border-color:#e52222; animation:shake 0.3s; }
+    .mtextarea { background:#0f3460; border:2px solid #2a4a80; border-radius:8px; color:var(--yellow); font-family:"Press Start 2P",monospace; font-size:7px; padding:12px; width:100%; text-align:left; outline:none; line-height:1.8; margin-bottom:10px; resize:none; height:80px; word-break:break-all; }
+    .merr { color:#e52222; font-size:7px; min-height:14px; margin-bottom:8px; }
+    .mbtn { width:100%; padding:11px; font-family:"Press Start 2P",monospace; font-size:8px; border-radius:8px; cursor:pointer; margin-bottom:8px; border-width:2px; border-style:solid; }
+    .mbtn.yellow { background:var(--yellow); color:#333; border-color:#b8860b; }
+    .mbtn.green  { background:#5aba37; color:white; border-color:#3a8a1a; }
+    .mbtn.blue   { background:#5c94fc; color:white; border-color:#3a6fd8; }
+    .mbtn.red    { background:#e52222; color:white; border-color:#a00; }
+    .mbtn.orange { background:#f5a623; color:#333; border-color:#b8860b; }
+    .mskip { background:none; border:none; color:#555; font-family:"Press Start 2P",monospace; font-size:7px; cursor:pointer; text-decoration:underline; }
+
+    /* SHOP */
+    .shop-box { background:#1a1a2e; border:4px solid var(--yellow); border-radius:16px; padding:24px 20px; width:92%; max-width:500px; max-height:88vh; overflow-y:auto; box-shadow:0 0 40px rgba(255,224,0,0.25); }
+    .shop-title { color:var(--yellow); font-size:13px; text-align:center; margin-bottom:6px; text-shadow:2px 2px 0 var(--red); }
+    .shop-coins-row { color:white; font-size:8px; text-align:center; margin-bottom:18px; }
+    .shop-coins-row span { color:var(--yellow); }
+    .skins-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-bottom:18px; }
+    .skin-card { background:#0f3460; border:3px solid #2a4a80; border-radius:10px; padding:14px 10px; text-align:center; }
+    .skin-card.owned { border-color:#5aba37; }
+    .skin-card.active { border-color:var(--yellow); background:#1a3a6e; }
+    .skin-canvas { display:block; margin:0 auto 8px; image-rendering:pixelated; }
+    .skin-name { color:white; font-size:7px; margin-bottom:8px; line-height:1.6; }
+    .skin-btn { padding:6px 10px; font-family:"Press Start 2P",monospace; font-size:6px; border-radius:6px; border:2px solid; cursor:pointer; }
+    .skin-btn.buy { background:var(--yellow); color:#333; border-color:#b8860b; }
+    .skin-btn.equip { background:#5aba37; color:white; border-color:#3a8a1a; }
+    .skin-btn.equipped { background:#2a4a80; color:#aaa; border-color:#1a3a60; cursor:default; }
+    .skin-btn.cantafford { background:#555; color:#888; border-color:#444; cursor:default; }
+    .close-shop { display:block; width:100%; padding:12px; background:var(--red); color:white; font-family:"Press Start 2P",monospace; font-size:9px; border:3px solid #a00; border-radius:8px; cursor:pointer; }
+
+    /* WIN */
+    #win { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); flex-direction:column; justify-content:center; align-items:center; text-align:center; z-index:200; }
+    #win.show { display:flex; }
+    #win canvas { margin-bottom:16px; image-rendering:pixelated; }
+    #win h2 { color:var(--yellow); font-size:16px; text-shadow:3px 3px 0 var(--red); margin-bottom:14px; }
+    #win p { color:white; font-size:8px; line-height:2.6; margin-bottom:22px; }
+    #win button { padding:12px 24px; background:var(--red); color:white; font-family:"Press Start 2P",monospace; font-size:9px; border:3px solid #a00; border-radius:8px; cursor:pointer; }
+
+    /* CHEAT FULLSCREEN */
+    .cheat-full { display:flex; position:fixed; inset:0; background:rgba(0,0,0,0.95); justify-content:center; align-items:center; z-index:500; }
+    .cheat-full.hidden { display:none; }
+    .cheat-inner { text-align:center; width:92%; max-width:360px; }
+    .cheat-inner .mtitle { color:var(--yellow); font-size:14px; text-shadow:2px 2px 0 var(--red); margin-bottom:12px; }
+    .cheat-inner .msub { font-size:8px; }
+
+
+
+    @keyframes shake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-8px);} 75%{transform:translateX(8px);} }
+    @keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+  </style>
+</head>
+<body>
+
+<!-- TITLE SCREEN -->
+<div id="titleScreen" style="
+  position:fixed; inset:0; z-index:9999;
+  background:linear-gradient(180deg,#5c94fc 0%,#3a70d0 60%,#5aba37 60%,#4a9a2a 100%);
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  font-family:'Press Start 2P',monospace; text-align:center;
+">
+  <!-- Stars -->
+  <div style="position:absolute;top:0;left:0;right:0;bottom:40%;overflow:hidden;pointer-events:none;">
+    <div style="position:absolute;width:4px;height:4px;background:white;border-radius:50%;top:12%;left:15%;opacity:0.8;"></div>
+    <div style="position:absolute;width:3px;height:3px;background:white;border-radius:50%;top:22%;left:35%;opacity:0.6;"></div>
+    <div style="position:absolute;width:5px;height:5px;background:white;border-radius:50%;top:8%;left:60%;opacity:0.9;"></div>
+    <div style="position:absolute;width:3px;height:3px;background:white;border-radius:50%;top:30%;left:80%;opacity:0.7;"></div>
+    <div style="position:absolute;width:4px;height:4px;background:white;border-radius:50%;top:18%;left:90%;opacity:0.8;"></div>
+  </div>
+
+  <!-- Logo box -->
+  <div style="
+    background:rgba(0,0,0,0.55);
+    border:4px solid #ffe000;
+    border-radius:20px;
+    padding:36px 44px;
+    box-shadow:0 0 40px rgba(255,224,0,0.3), inset 0 0 30px rgba(0,0,0,0.3);
+    margin-bottom:32px;
+    max-width:90%;
+  ">
+    <p style="color:#ffe000;font-size:11px;letter-spacing:2px;margin-bottom:6px;text-shadow:2px 2px 0 #b8860b;">⭐ WELCOME TO ⭐</p>
+    <h1 style="color:white;font-size:18px;line-height:1.7;text-shadow:3px 3px 0 #e52222;margin-bottom:4px;">PUSH THE<br>BUTTON</h1>
+    <h2 style="color:#ffe000;font-size:13px;text-shadow:2px 2px 0 #b8860b;margin-bottom:10px;">MARIO MAKER 1</h2>
+    <div style="width:100%;height:3px;background:linear-gradient(90deg,transparent,#ffe000,transparent);margin-bottom:14px;"></div>
+    <p style="color:#aaddff;font-size:7px;line-height:2;">FANG MARIO BEVOR ER WEGLÄUFT!<br>SAMMLE MÜNZEN & SCHALTE<br>NEUE CHARAKTERE FREI!</p>
+  </div>
+
+  <!-- Blinking start -->
+  <button onclick="startGame()" style="
+    background:#e52222; color:white;
+    font-family:'Press Start 2P',monospace;
+    font-size:11px; padding:16px 36px;
+    border:4px solid #a00; border-radius:10px;
+    cursor:pointer; letter-spacing:2px;
+    animation:blink 0.9s infinite alternate;
+    box-shadow:0 4px 0 #a00;
+  ">▶ SPIELEN</button>
+
+  <p style="color:#ffffff88;font-size:6px;margin-top:24px;">FÜR PC & LAPTOP</p>
+
+  <style>
+    @keyframes blink { from{opacity:1;transform:scale(1);} to{opacity:0.6;transform:scale(0.97);} }
+  </style>
+</div>
+
+<div class="cloud c1"></div>
+<div class="cloud c2"></div>
+<div class="cloud c3"></div>
+<div class="ground"></div>
+
+<div id="hud">
+  VERSUCHE: <span id="count">0</span><br>
+  🪙 MÜNZEN: <span class="coin-val" id="coinDisplay">0</span>
+</div>
+
+<button id="btn">
+  <canvas class="pixel-char" id="mainSprite" width="16" height="16"></canvas>
+  <span class="char-label" id="label">FANG MICH!</span>
+</button>
+
+<button class="bot-btn" id="shopBtn"    onclick="openShop()">🛒 SHOP</button>
+<button class="bot-btn" id="saveBtn"    onclick="openExport()">💾 SPEICHERN</button>
+<button class="bot-btn" id="loadBtn"    onclick="openImport()">📂 LADEN</button>
+<button class="bot-btn" id="newAccBtn"  onclick="openNewAcc()">✨ NEUES KONTO</button>
+<button class="bot-btn" id="delCoinsBtn" onclick="openDelCoins()">🗑️ MÜNZEN</button>
+<button id="autoBtn" onclick="toggleAuto()">🖱️ AUTO: AUS</button>
+
+<!-- CHEAT 1 -->
+<div class="cheat-full" id="cheat1">
+  <div class="cheat-inner">
+    <p class="mtitle">🔑 CODE 1</p>
+    
+    <input type="text" class="minput" id="code1Input" placeholder="????">
+    <p class="merr" id="code1Err"></p>
+    <button class="mbtn yellow" onclick="submitCode1()">BESTÄTIGEN</button>
+    <button class="mskip" onclick="skipCode1()">KEINEN CODE ✕</button>
+  </div>
+</div>
+
+<!-- CHEAT 2 -->
+<div class="cheat-full hidden" id="cheat2">
+  <div class="cheat-inner">
+    <p class="mtitle">👑 CODE 2</p>
+    
+    <input type="text" class="minput" id="code2Input" placeholder="????">
+    <p class="merr" id="code2Err"></p>
+    <button class="mbtn yellow" onclick="submitCode2()">BESTÄTIGEN</button>
+    <button class="mskip" onclick="skipCode2()">KEINEN CODE ✕</button>
+  </div>
+</div>
+
+<!-- SHOP -->
+<div class="modal" id="shopModal">
+  <div class="shop-box">
+    <p class="shop-title">🏪 CHARAKTER SHOP</p>
+    <p class="shop-coins-row">🪙 MÜNZEN: <span id="shopCoins">0</span></p>
+    <div class="skins-grid" id="skinsGrid"></div>
+    <button class="close-shop" onclick="closeShop()">✕ SCHLIEẞEN</button>
+  </div>
+</div>
+
+<!-- EXPORT -->
+<div class="modal" id="exportModal">
+  <div class="mbox green">
+    <button class="mclose" onclick="closeModal('exportModal')">✕</button>
+    <p class="mtitle" style="color:#5aba37">💾 SPEICHER-CODE</p>
+    <p class="msub">KOPIERE DIESEN CODE</p>
+    <textarea class="mtextarea" id="exportCode" readonly></textarea>
+    <button class="mbtn green" onclick="copyCode()">📋 CODE KOPIEREN</button>
+    <button class="mskip" onclick="closeModal('exportModal')">SCHLIEẞEN</button>
+  </div>
+</div>
+
+<!-- IMPORT -->
+<div class="modal" id="importModal">
+  <div class="mbox blue">
+    <button class="mclose" onclick="closeModal('importModal')">✕</button>
+    <p class="mtitle" style="color:#5c94fc">📂 STAND LADEN</p>
+    <p class="msub">CODE HIER EINFÜGEN</p>
+    <textarea class="mtextarea" id="importCode" placeholder="CODE..."></textarea>
+    <p class="merr" id="importErr"></p>
+    <button class="mbtn blue" onclick="importSave()">✓ LADEN</button>
+    <button class="mskip" onclick="closeModal('importModal')">ABBRECHEN</button>
+  </div>
+</div>
+
+<!-- NEW ACCOUNT -->
+<div class="modal" id="newAccModal">
+  <div class="mbox orange">
+    <button class="mclose" onclick="closeModal('newAccModal')">✕</button>
+    <p class="mtitle" style="color:#f5a623">✨ NEUES KONTO</p>
+    <p class="msub">ACHTUNG: ALLES WIRD GELÖSCHT!<br>VORHER SPEICHERN EMPFOHLEN.</p>
+    <button class="mbtn red" onclick="confirmNewAcc()">🗑️ ZURÜCKSETZEN</button>
+    <button class="mskip" onclick="closeModal('newAccModal')">ABBRECHEN</button>
+  </div>
+</div>
+
+<!-- DELETE COINS -->
+<div class="modal" id="delCoinsModal">
+  <div class="mbox red">
+    <button class="mclose" onclick="closeModal('delCoinsModal')">✕</button>
+    <p class="mtitle" style="color:#e52222">🗑️ MÜNZEN LÖSCHEN</p>
+    <p class="msub">AKTUELL: <span id="delCoinsCur" style="color:var(--yellow)">0</span> 🪙</p>
+    <input type="number" class="minput" id="delCoinsInput" placeholder="0">
+    <p class="merr" id="delCoinsErr"></p>
+    <button class="mbtn red" onclick="confirmDelCoins()">✓ LÖSCHEN</button>
+    <button class="mskip" onclick="closeModal('delCoinsModal')">ABBRECHEN</button>
+  </div>
+</div>
+
+<!-- WIN -->
+<div id="win">
+  <canvas id="winSprite" width="16" height="16" style="width:96px;height:96px;"></canvas>
+  <h2>ERWISCHT!</h2>
+  <p id="winText"></p>
+  <button onclick="neustart()">NOCHMAL!</button>
+</div>
+
+<script>
+const PALETTES = {
+    mario:  ['','#e52222','#ffa040','#5c94fc','#ffd700','#7b3f00','#fff','#000','#e88060'],
+    luigi:  ['','#5aba37','#ffa040','#ffd700','#fff','#7b3f00','#000','#a0522d','#3a8a1a'],
+    peach:  ['','#ffb6c1','#ffa040','#ffd700','#fff','#e52222','#000','#ff69b4','#f4c2c2'],
+    bowser: ['','#5aba37','#ffd700','#e52222','#fff','#ff8c00','#000','#7b3f00','#3a8a1a'],
+    toad:   ['','#fff','#e52222','#ffa040','#5c94fc','#ffd700','#000','#f4c2c2','#aaa'],
+    yoshi:  ['','#5aba37','#e52222','#ffa040','#fff','#ffd700','#000','#3a8a1a','#ff8c00'],
+    wario:    ['','#ffd700','#ffa040','#800080','#fff','#7b3f00','#000','#e52222','#ffec80'],
+    waluigi:  ['','#800080','#ffa040','#000080','#fff','#7b3f00','#000','#e52222','#d4a0d4'],
+    rosalina: ['','#5c94fc','#ffa040','#ffd700','#fff','#7b3f00','#000','#c8e8ff','#a0c8ff'],
+    donkeykong:['','#8B4513','#ffa040','#e52222','#fff','#7b3f00','#000','#6b3010','#ffd700'],
+    cappy:      ['','#fff','#e52222','#ffa040','#aaa','#555','#000','#ffb6c1','#ddd'],
+    pauline:    ['','#e52222','#ffa040','#ffd700','#fff','#7b3f00','#000','#ff69b4','#c00'],
+    diddykong:  ['','#e52222','#ffa040','#fff','#ffd700','#7b3f00','#000','#8B4513','#ff8c00'],
+    daisy:      ['','#ffd700','#ffa040','#ff8c00','#fff','#7b3f00','#000','#ff69b4','#ffec80'],
+    koopa:      ['','#5aba37','#ffd700','#e52222','#fff','#ff8c00','#000','#3a8a1a','#ffec80'],
+    goomba:     ['','#8B4513','#ffa040','#e52222','#fff','#7b3f00','#000','#6b3010','#ddd'],
+    boo:        ['','#fff','#aaa','#555','#e52222','#ddd','#000','#ffb6c1','#888'],
+    bulletbill: ['','#333','#aaa','#fff','#e52222','#555','#000','#666','#222'],
+    shyguy:     ['','#e52222','#ffa040','#fff','#ffd700','#333','#000','#ffb6c1','#c00'],
+    kingboo:    ['','#fff','#ffd700','#aaa','#e52222','#ddd','#000','#ffb6c1','#888'],
+    birdo:      ['','#ff69b4','#ffa040','#fff','#e52222','#555','#000','#ff1493','#ffb6c1'],
+  };
+
+  const SPRITES = {
+    mario: [
+      [0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,5,5,5,2,2,7,2,7,0,0,0,0,0,0],
+      [0,5,2,5,2,2,2,7,2,2,7,7,0,0,0,0],
+      [0,5,2,5,5,2,2,2,7,2,2,7,7,0,0,0],
+      [0,5,5,2,2,2,2,7,7,7,7,0,0,0,0,0],
+      [0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+      [0,0,1,1,3,1,1,1,0,0,0,0,0,0,0,0],
+      [0,1,1,1,3,1,1,3,1,1,1,0,0,0,0,0],
+      [1,1,1,1,3,3,3,3,1,1,1,1,0,0,0,0],
+      [2,2,1,3,4,3,3,4,3,1,2,2,0,0,0,0],
+      [2,2,2,3,3,3,3,3,3,2,2,2,0,0,0,0],
+      [2,2,3,3,3,3,3,3,3,3,2,2,0,0,0,0],
+      [0,0,3,3,3,0,0,3,3,3,0,0,0,0,0,0],
+      [0,5,5,5,0,0,0,0,5,5,5,0,0,0,0,0],
+      [5,5,5,5,0,0,0,0,5,5,5,5,0,0,0,0],
+    ],
+    luigi: [
+      [0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,5,5,5,2,2,7,2,7,0,0,0,0,0,0],
+      [0,5,2,5,2,2,2,7,2,2,7,7,0,0,0,0],
+      [0,5,2,5,5,2,2,2,7,2,2,7,7,0,0,0],
+      [0,5,5,2,2,2,2,7,7,7,7,0,0,0,0,0],
+      [0,0,0,2,2,2,2,2,2,2,0,0,0,0,0,0],
+      [0,0,8,8,1,8,8,8,0,0,0,0,0,0,0,0],
+      [0,8,8,8,1,8,8,1,8,8,8,0,0,0,0,0],
+      [8,8,8,8,1,1,1,1,8,8,8,8,0,0,0,0],
+      [2,2,8,1,3,1,1,3,1,8,2,2,0,0,0,0],
+      [2,2,2,1,1,1,1,1,1,2,2,2,0,0,0,0],
+      [2,2,1,1,1,1,1,1,1,1,2,2,0,0,0,0],
+      [0,0,1,1,1,0,0,1,1,1,0,0,0,0,0,0],
+      [0,7,7,7,0,0,0,0,7,7,7,0,0,0,0,0],
+      [7,7,7,7,0,0,0,0,7,7,7,7,0,0,0,0],
+    ],
+    peach: [
+      [0,0,0,4,4,4,4,4,0,0,0,0,0,0,0,0],
+      [0,0,4,4,4,4,4,4,4,4,0,0,0,0,0,0],
+      [0,0,3,3,2,2,2,6,2,3,0,0,0,0,0,0],
+      [0,0,2,3,2,6,6,2,6,2,3,0,0,0,0,0],
+      [0,0,2,2,6,6,6,6,6,2,2,0,0,0,0,0],
+      [0,0,0,2,2,6,6,2,2,2,0,0,0,0,0,0],
+      [0,0,0,4,5,5,5,5,4,0,0,0,0,0,0,0],
+      [0,0,5,5,5,5,5,5,5,5,0,0,0,0,0,0],
+      [0,5,1,5,5,5,5,5,5,1,5,0,0,0,0,0],
+      [5,1,1,1,5,5,5,5,1,1,1,5,0,0,0,0],
+      [5,1,1,1,1,5,5,1,1,1,1,5,0,0,0,0],
+      [0,5,1,1,5,5,5,5,1,1,5,0,0,0,0,0],
+      [0,7,7,7,7,7,7,7,7,7,7,0,0,0,0,0],
+      [7,7,7,7,7,7,7,7,7,7,7,7,0,0,0,0],
+      [0,0,2,2,2,0,0,2,2,2,0,0,0,0,0,0],
+      [0,2,2,2,2,0,0,2,2,2,2,0,0,0,0,0],
+    ],
+    bowser: [
+      [0,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0],
+      [2,2,1,1,2,2,2,2,2,1,1,2,2,0,0,0],
+      [2,1,1,1,1,2,2,2,1,1,1,1,2,0,0,0],
+      [2,1,6,1,1,2,2,2,1,1,6,1,2,0,0,0],
+      [2,1,1,1,4,4,4,4,4,1,1,1,2,0,0,0],
+      [0,2,2,4,6,4,4,4,6,4,2,2,0,0,0,0],
+      [0,0,2,4,4,4,4,4,4,4,2,0,0,0,0,0],
+      [0,1,1,1,4,4,4,4,1,1,1,0,0,0,0,0],
+      [1,1,1,1,1,4,4,1,1,1,1,1,0,0,0,0],
+      [1,1,3,1,1,4,4,1,1,3,1,1,0,0,0,0],
+      [1,1,3,1,1,1,1,1,1,3,1,1,0,0,0,0],
+      [0,1,3,3,1,1,1,1,3,3,1,0,0,0,0,0],
+      [0,0,1,1,5,5,5,5,1,1,0,0,0,0,0,0],
+      [0,0,5,5,5,0,0,5,5,5,0,0,0,0,0,0],
+      [0,5,5,5,0,0,0,0,5,5,5,0,0,0,0,0],
+      [5,5,5,0,0,0,0,0,0,5,5,5,0,0,0,0],
+    ],
+    toad: [
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [1,1,2,2,1,1,1,1,2,2,1,1,0,0,0,0],
+      [1,2,2,2,2,1,1,2,2,2,2,1,0,0,0,0],
+      [1,2,2,2,2,2,2,2,2,2,2,1,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,7,7,6,6,6,6,7,7,0,0,0,0,0,0],
+      [0,7,7,6,6,6,6,6,6,6,7,7,0,0,0,0],
+      [7,7,6,5,6,6,6,6,5,6,6,7,7,0,0,0],
+      [7,6,6,5,5,6,6,5,5,6,6,6,7,0,0,0],
+      [7,6,6,6,6,6,6,6,6,6,6,6,7,0,0,0],
+      [0,3,6,6,6,6,6,6,6,6,6,3,0,0,0,0],
+      [0,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0],
+      [0,0,3,3,3,3,3,3,3,3,0,0,0,0,0,0],
+      [0,3,3,3,0,0,0,0,3,3,3,0,0,0,0,0],
+      [3,3,3,0,0,0,0,0,0,3,3,3,0,0,0,0],
+    ],
+    yoshi: [
+      [0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0],
+      [0,1,1,1,4,4,6,1,1,1,0,0,0,0,0,0],
+      [1,1,4,1,4,4,4,6,1,1,1,0,0,0,0,0],
+      [1,4,4,4,4,4,6,6,1,1,1,0,0,0,0,0],
+      [0,1,4,4,4,4,1,1,1,1,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0],
+      [0,2,2,1,1,1,1,2,2,0,0,0,0,0,0,0],
+      [2,2,2,2,1,1,2,2,2,2,0,0,0,0,0,0],
+      [2,2,2,2,5,5,2,2,2,2,0,0,0,0,0,0],
+      [0,2,2,5,5,5,5,2,2,0,0,0,0,0,0,0],
+      [0,0,5,5,5,5,5,5,0,0,0,0,0,0,0,0],
+      [0,5,5,5,5,5,5,5,5,0,0,0,0,0,0,0],
+      [5,5,5,5,0,0,5,5,5,5,0,0,0,0,0,0],
+      [5,5,5,0,0,0,0,5,5,5,0,0,0,0,0,0],
+      [5,5,0,0,0,0,0,0,5,5,0,0,0,0,0,0],
+    ],
+    wario: [
+      [0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,5,5,5,4,4,6,4,5,0,0,0,0,0,0],
+      [0,5,4,5,4,4,4,6,4,4,5,0,0,0,0,0],
+      [0,5,4,5,5,4,4,4,6,4,5,0,0,0,0,0],
+      [0,5,5,4,4,4,4,6,6,6,5,0,0,0,0,0],
+      [0,0,0,4,4,6,6,6,4,4,0,0,0,0,0,0],
+      [0,0,3,3,1,3,3,3,0,0,0,0,0,0,0,0],
+      [0,3,3,3,1,3,3,1,3,3,0,0,0,0,0,0],
+      [3,3,3,3,1,1,1,1,3,3,3,0,0,0,0,0],
+      [7,7,3,1,2,1,1,2,1,3,7,7,0,0,0,0],
+      [7,7,7,1,1,1,1,1,1,7,7,7,0,0,0,0],
+      [7,7,1,1,1,1,1,1,1,1,7,7,0,0,0,0],
+      [0,0,1,1,1,0,0,1,1,1,0,0,0,0,0,0],
+      [0,8,8,8,0,0,0,0,8,8,8,0,0,0,0,0],
+      [8,8,8,8,0,0,0,0,8,8,8,8,0,0,0,0],
+    ],
+    waluigi: [
+      [0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0],
+      [0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,0,5,5,4,4,6,4,5,0,0,0,0,0,0],
+      [0,0,5,4,5,4,4,6,4,5,5,0,0,0,0,0],
+      [0,0,5,4,5,5,4,4,6,4,5,0,0,0,0,0],
+      [0,0,5,5,4,4,4,6,6,5,5,0,0,0,0,0],
+      [0,0,0,4,4,6,6,6,4,0,0,0,0,0,0,0],
+      [0,0,3,3,3,1,3,3,3,0,0,0,0,0,0,0],
+      [0,3,3,1,3,3,3,1,3,3,0,0,0,0,0,0],
+      [3,3,1,1,1,3,3,1,1,1,3,0,0,0,0,0],
+      [3,1,1,2,1,3,3,1,2,1,1,3,0,0,0,0],
+      [3,1,1,1,1,1,1,1,1,1,3,0,0,0,0,0],
+      [0,3,1,1,1,1,1,1,1,3,0,0,0,0,0,0],
+      [0,0,1,1,0,1,1,0,1,1,0,0,0,0,0,0],
+      [0,0,8,8,0,0,0,0,8,8,0,0,0,0,0,0],
+      [0,8,8,8,0,0,0,0,8,8,8,0,0,0,0,0],
+    ],
+    rosalina: [
+      [0,0,8,8,8,8,8,8,8,0,0,0,0,0,0,0],
+      [0,8,8,8,8,8,8,8,8,8,0,0,0,0,0,0],
+      [0,8,7,7,8,8,8,8,7,8,0,0,0,0,0,0],
+      [8,8,4,7,7,8,8,7,7,4,8,0,0,0,0,0],
+      [8,7,7,7,7,8,8,7,7,7,7,0,0,0,0,0],
+      [0,8,7,7,7,3,3,7,7,7,0,0,0,0,0,0],
+      [0,0,8,8,3,3,3,3,8,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0],
+      [0,1,1,2,1,1,1,2,1,1,0,0,0,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,1,5,5,1,1,1,1,5,5,1,0,0,0,0,0],
+      [1,5,5,5,5,1,1,5,5,5,5,1,0,0,0,0],
+      [0,0,4,4,4,0,0,4,4,4,0,0,0,0,0,0],
+      [0,4,4,4,4,0,0,4,4,4,4,0,0,0,0,0],
+    ],
+    donkeykong: [
+      [0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0],
+      [1,1,7,7,1,1,1,1,7,7,1,1,0,0,0,0],
+      [1,7,7,7,7,1,1,7,7,7,7,1,0,0,0,0],
+      [1,2,7,2,7,7,7,7,2,7,2,1,0,0,0,0],
+      [1,2,7,7,7,7,7,7,7,7,2,1,0,0,0,0],
+      [1,1,7,7,7,4,4,7,7,7,1,1,0,0,0,0],
+      [0,1,1,4,4,4,4,4,4,1,1,0,0,0,0,0],
+      [1,1,1,1,4,4,4,4,1,1,1,1,0,0,0,0],
+      [1,1,3,1,1,4,4,1,1,3,1,1,0,0,0,0],
+      [1,1,3,1,1,1,1,1,1,3,1,1,0,0,0,0],
+      [1,3,3,1,1,1,1,1,1,3,3,1,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,1,1,1,0,0,0,0,1,1,1,0,0,0,0,0],
+      [0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0],
+      [1,1,1,0,0,0,0,0,0,1,1,1,0,0,0,0],
+    ],
+    cappy: [
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,4,4,4,4,4,4,4,0,0,0,0,0,0],
+      [0,0,4,1,1,1,1,1,1,1,4,0,0,0,0,0],
+      [0,4,1,1,2,2,2,2,1,1,1,4,0,0,0,0],
+      [4,1,1,2,2,2,2,2,2,1,1,1,4,0,0,0],
+      [4,1,1,1,1,1,1,1,1,1,1,1,4,0,0,0],
+      [4,1,1,1,1,1,1,1,1,1,1,1,4,0,0,0],
+      [0,4,4,4,4,4,4,4,4,4,4,4,0,0,0,0],
+      [0,0,0,5,5,5,5,5,5,5,0,0,0,0,0,0],
+      [0,0,5,3,3,3,3,3,3,3,5,0,0,0,0,0],
+      [0,0,5,3,6,3,3,6,3,3,5,0,0,0,0,0],
+      [0,0,5,3,3,3,3,3,3,3,5,0,0,0,0,0],
+      [0,0,0,5,3,3,3,3,5,0,0,0,0,0,0,0],
+      [0,0,0,0,5,3,3,5,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,5,5,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    ],
+    pauline: [
+      [0,0,0,3,3,3,3,3,3,0,0,0,0,0,0,0],
+      [0,0,3,3,3,3,3,3,3,3,0,0,0,0,0,0],
+      [0,0,3,3,2,2,2,6,2,3,0,0,0,0,0,0],
+      [0,3,2,3,6,6,2,2,6,2,3,0,0,0,0,0],
+      [0,3,2,6,6,6,6,6,6,2,3,0,0,0,0,0],
+      [0,3,3,6,6,3,3,6,3,3,0,0,0,0,0,0],
+      [0,0,3,3,3,3,3,3,3,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0],
+      [0,1,1,7,1,1,7,1,1,0,0,0,0,0,0,0],
+      [1,1,7,7,1,1,7,7,1,1,0,0,0,0,0,0],
+      [1,1,1,7,7,1,7,7,1,1,0,0,0,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0],
+      [0,0,1,1,0,1,1,0,1,0,0,0,0,0,0,0],
+      [0,0,4,4,0,0,0,0,4,4,0,0,0,0,0,0],
+      [0,4,4,4,0,0,0,0,4,4,4,0,0,0,0,0],
+    ],
+    diddykong: [
+      [0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,1,1,3,3,3,3,3,3,1,1,0,0,0,0,0],
+      [0,1,3,3,1,3,3,1,3,3,1,0,0,0,0,0],
+      [0,1,3,1,1,3,3,1,1,3,1,0,0,0,0,0],
+      [0,1,3,3,3,7,7,3,3,3,1,0,0,0,0,0],
+      [0,0,1,3,7,7,7,7,3,1,0,0,0,0,0,0],
+      [0,0,1,1,4,4,4,4,1,0,0,0,0,0,0,0],
+      [0,0,1,1,1,4,4,1,1,1,0,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [1,1,1,8,1,1,1,1,8,1,1,0,0,0,0,0],
+      [1,1,8,8,1,1,1,8,8,1,1,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,1,1,1,0,0,1,1,0,0,0,0,0,0,0],
+      [0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],
+      [0,1,1,1,0,0,0,0,1,1,1,0,0,0,0,0],
+    ],
+    daisy: [
+      [0,0,0,3,3,3,3,3,0,0,0,0,0,0,0,0],
+      [0,0,3,3,3,3,3,3,3,0,0,0,0,0,0,0],
+      [0,0,3,3,2,2,2,6,2,3,0,0,0,0,0,0],
+      [0,3,2,3,2,6,6,2,6,2,3,0,0,0,0,0],
+      [0,3,2,2,6,6,6,6,6,2,3,0,0,0,0,0],
+      [0,3,3,2,2,6,6,2,2,3,0,0,0,0,0,0],
+      [0,0,3,3,1,1,1,1,3,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,1,1,8,1,1,1,8,1,1,0,0,0,0,0,0],
+      [1,1,8,8,8,1,8,8,8,1,1,0,0,0,0,0],
+      [1,1,1,8,1,1,1,8,1,1,1,0,0,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,1,1,0,1,1,0,1,0,0,0,0,0,0,0],
+      [0,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0],
+      [0,2,2,2,0,0,0,0,2,2,2,0,0,0,0,0],
+    ],
+    koopa: [
+      [0,0,0,2,2,2,2,2,0,0,0,0,0,0,0,0],
+      [0,0,2,2,2,2,2,2,2,0,0,0,0,0,0,0],
+      [0,2,2,6,6,2,2,6,6,2,2,0,0,0,0,0],
+      [0,2,6,2,6,2,2,6,2,6,2,0,0,0,0,0],
+      [0,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0],
+      [0,0,2,2,5,5,5,5,2,2,0,0,0,0,0,0],
+      [0,0,0,5,5,5,5,5,5,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0],
+      [0,1,1,7,1,1,1,7,1,1,0,0,0,0,0,0],
+      [1,1,7,7,1,1,1,7,7,1,1,0,0,0,0,0],
+      [1,1,1,7,1,1,1,7,1,1,1,0,0,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,5,5,0,1,1,0,5,5,0,0,0,0,0,0],
+      [0,5,5,5,0,0,0,0,5,5,5,0,0,0,0,0],
+      [5,5,5,0,0,0,0,0,0,5,5,5,0,0,0,0],
+    ],
+    goomba: [
+      [0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [1,1,2,2,1,1,1,1,2,2,1,1,0,0,0,0],
+      [1,1,6,2,2,1,1,2,2,6,1,1,0,0,0,0],
+      [1,1,1,2,1,1,1,1,2,1,1,1,0,0,0,0],
+      [1,1,1,1,3,3,3,3,1,1,1,1,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,7,7,7,0,0,7,7,7,0,0,0,0,0,0],
+      [0,7,7,7,0,0,0,0,7,7,7,0,0,0,0,0],
+      [7,7,7,0,0,0,0,0,0,7,7,7,0,0,0,0],
+    ],
+    boo: [
+      [0,0,0,0,5,5,5,5,0,0,0,0,0,0,0,0],
+      [0,0,0,5,5,5,5,5,5,0,0,0,0,0,0,0],
+      [0,0,5,5,1,1,1,1,5,5,0,0,0,0,0,0],
+      [0,5,5,1,6,1,1,6,1,5,5,0,0,0,0,0],
+      [0,5,1,1,6,1,1,6,1,1,5,0,0,0,0,0],
+      [0,5,1,1,1,1,1,1,1,1,5,0,0,0,0,0],
+      [0,5,1,3,3,1,1,3,3,1,5,0,0,0,0,0],
+      [0,5,1,1,1,1,1,1,1,1,5,0,0,0,0,0],
+      [0,5,5,1,1,1,1,1,1,5,5,0,0,0,0,0],
+      [5,5,5,5,1,1,1,1,5,5,5,5,0,0,0,0],
+      [5,1,5,5,5,1,1,5,5,5,1,5,0,0,0,0],
+      [5,1,1,5,5,5,5,5,5,1,1,5,0,0,0,0],
+      [0,5,1,1,5,5,5,5,1,1,5,0,0,0,0,0],
+      [0,0,5,5,1,5,5,1,5,5,0,0,0,0,0,0],
+      [0,0,0,5,5,0,0,5,5,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    ],
+    bulletbill: [
+      [0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,1,1,7,7,1,1,1,1,1,1,1,0,0,0,0],
+      [1,1,7,7,7,1,1,1,1,1,1,1,1,0,0,0],
+      [1,7,7,3,3,1,2,2,1,1,1,1,1,0,0,0],
+      [1,7,3,3,3,1,2,2,1,1,1,1,1,0,0,0],
+      [1,1,7,7,7,1,1,1,1,1,1,1,1,0,0,0],
+      [1,1,1,7,7,1,1,1,1,1,1,1,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    ],
+    shyguy: [
+      [0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,1,1,4,4,4,4,4,4,1,1,0,0,0,0,0],
+      [0,1,4,4,4,4,4,4,4,4,1,0,0,0,0,0],
+      [0,1,1,3,3,1,1,3,3,1,1,0,0,0,0,0],
+      [0,0,1,3,1,1,1,1,3,1,0,0,0,0,0,0],
+      [0,0,1,1,5,5,5,5,1,1,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,4,4,1,1,1,1,4,4,0,0,0,0,0,0],
+      [0,4,4,4,4,1,1,4,4,4,4,0,0,0,0,0],
+      [4,4,4,1,4,4,4,4,1,4,4,4,0,0,0,0],
+      [4,4,1,1,1,4,4,1,1,1,4,4,0,0,0,0],
+      [0,4,1,1,1,1,1,1,1,1,4,0,0,0,0,0],
+      [0,0,1,1,1,0,0,1,1,1,0,0,0,0,0,0],
+      [0,0,7,7,0,0,0,0,7,7,0,0,0,0,0,0],
+      [0,7,7,7,0,0,0,0,7,7,7,0,0,0,0,0],
+    ],
+    kingboo: [
+      [0,0,0,5,5,5,5,5,5,0,0,0,0,0,0,0],
+      [0,0,5,5,2,2,2,5,5,5,0,0,0,0,0,0],
+      [0,5,5,2,2,2,2,2,2,5,5,0,0,0,0,0],
+      [0,5,1,1,4,1,1,4,1,1,5,0,0,0,0,0],
+      [0,5,1,1,4,1,1,4,1,1,5,0,0,0,0,0],
+      [0,5,1,1,1,1,1,1,1,1,5,0,0,0,0,0],
+      [0,5,1,3,3,1,1,3,3,1,5,0,0,0,0,0],
+      [0,5,1,1,3,3,3,3,1,1,5,0,0,0,0,0],
+      [0,5,5,1,1,1,1,1,1,5,5,0,0,0,0,0],
+      [5,5,5,5,1,1,1,1,5,5,5,5,0,0,0,0],
+      [5,8,5,5,5,1,1,5,5,5,8,5,0,0,0,0],
+      [5,8,8,5,5,5,5,5,5,8,8,5,0,0,0,0],
+      [0,5,8,8,5,5,5,5,8,8,5,0,0,0,0,0],
+      [0,0,5,5,8,5,5,8,5,5,0,0,0,0,0,0],
+      [0,0,0,5,5,0,0,5,5,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    ],
+    birdo: [
+      [0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0],
+      [0,1,1,5,5,1,1,5,5,1,1,0,0,0,0,0],
+      [0,1,5,5,5,1,1,5,5,5,1,0,0,0,0,0],
+      [0,1,1,5,1,1,1,1,5,1,1,0,0,0,0,0],
+      [0,0,1,1,7,7,7,7,1,1,0,0,0,0,0,0],
+      [0,0,0,7,7,3,3,7,7,0,0,0,0,0,0,0],
+      [0,0,0,4,4,3,3,4,4,0,0,0,0,0,0,0],
+      [0,0,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,1,1,8,1,1,1,8,1,1,0,0,0,0,0,0],
+      [1,1,8,8,1,1,1,8,8,1,1,0,0,0,0,0],
+      [1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0],
+      [0,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0],
+      [0,0,1,1,0,1,1,0,1,0,0,0,0,0,0,0],
+      [0,0,4,4,0,0,0,0,4,4,0,0,0,0,0,0],
+      [0,4,4,4,0,0,0,0,4,4,4,0,0,0,0,0],
+    ],
+  };
+
+  function drawSprite(canvas, charId) {
+    const ctx = canvas.getContext('2d');
+    const grid = SPRITES[charId];
+    const pal  = PALETTES[charId];
+    ctx.clearRect(0,0,16,16);
+    for (let y=0;y<16;y++) {
+      for (let x=0;x<16;x++) {
+        const c = grid[y][x];
+        if (c === 0) continue;
+        ctx.fillStyle = pal[c];
+        ctx.fillRect(x,y,1,1);
+      }
+    }
+  }
+
+  // ── SKINS DATA ──
+  const SKINS = [
+    {id:'mario', name:'MARIO',   price:0,   owned:true},
+    {id:'luigi', name:'LUIGI',   price:120, owned:false},
+    {id:'peach', name:'PEACH',   price:90,  owned:false},
+    {id:'bowser',name:'BOWSER',  price:110, owned:false},
+    {id:'toad',  name:'TOAD',    price:70,  owned:false},
+    {id:'yoshi',      name:'YOSHI',      price:95,  owned:false},
+    {id:'wario',      name:'WARIO',      price:85,  owned:false},
+    {id:'waluigi',    name:'WALUIGI',    price:100, owned:false},
+    {id:'rosalina',   name:'ROSALINA',   price:105, owned:false},
+    {id:'donkeykong', name:'DONKEY KONG',price:115, owned:false},
+    {id:'cappy',      name:'CAPPY',      price:45,  owned:false},
+    {id:'pauline',    name:'PAULINE',    price:75,  owned:false},
+    {id:'diddykong',  name:'DIDDY KONG', price:90,  owned:false},
+    {id:'daisy',      name:'DAISY',      price:80,  owned:false},
+    {id:'koopa',      name:'KOOPA',      price:55,  owned:false},
+    {id:'goomba',     name:'GOOMBA',     price:35,  owned:false},
+    {id:'boo',        name:'BOO',        price:50,  owned:false},
+    {id:'bulletbill', name:'BULLET BILL',price:65,  owned:false},
+    {id:'shyguy',     name:'SHY GUY',    price:45,  owned:false},
+    {id:'kingboo',    name:'KING BOO',   price:110, owned:false},
+    {id:'birdo',      name:'BIRDO',      price:70,  owned:false},
+  ];
+
+  const MESSAGES = ['FANG MICH!','WAHOO!','HAHA NEIN!','ZU LANGSAM!','MAMAMIA!','CIAO!','CATCH ME!','LET\'S-A GO!'];
+
+  // ── STATE ──
+  let coins = 0;
+  let activeSkin = 'mario';
+  let tries = 0;
+  let misses = 0;
+  let caught = false;
+  let frozen = false;
+  let slowMode = false;
+  let autoEnabled = false;
+  let autoTimer = null;
+
+  const btn       = document.getElementById('btn');
+  const mainSprite= document.getElementById('mainSprite');
+  const labelEl   = document.getElementById('label');
+  const countEl   = document.getElementById('count');
+  const coinEl    = document.getElementById('coinDisplay');
+
+  // ── PIXEL ART ──
+  function drawSprite(canvas, id) {
+    const ctx = canvas.getContext('2d');
+    const grid = SPRITES[id], pal = PALETTES[id];
+    ctx.clearRect(0,0,16,16);
+    for (let y=0;y<16;y++) for (let x=0;x<16;x++) {
+      const c = grid[y][x];
+      if (c===0) continue;
+      ctx.fillStyle = pal[c];
+      ctx.fillRect(x,y,1,1);
+    }
+  }
+
+  function applyActiveSkin() {
+    drawSprite(mainSprite, activeSkin);
+  }
+
+  // ── SAVE/LOAD ──
+  function saveData() {
+    localStorage.setItem('marioGame', JSON.stringify({
+      coins, activeSkin,
+      ownedSkins: SKINS.filter(s=>s.owned).map(s=>s.id)
+    }));
+  }
+
+  function loadData() {
+    try {
+      const d = JSON.parse(localStorage.getItem('marioGame'));
+      if (!d) return;
+      coins = d.coins || 0;
+      activeSkin = d.activeSkin || 'mario';
+      if (d.ownedSkins) SKINS.forEach(s => { if (d.ownedSkins.includes(s.id)) s.owned = true; });
+      coinEl.textContent = coins;
+    } catch(e) {}
+  }
+
+  // ── MOVEMENT ──
+  function moveButton() {
+    const m=100, bw=btn.offsetWidth, bh=btn.offsetHeight;
+    btn.style.left = (Math.random()*(window.innerWidth-bw-m)+m/2)+'px';
+    btn.style.top  = (Math.random()*(window.innerHeight-bh-m-90)+70)+'px';
+  }
+
+  // ── COIN FX ──
+  function spawnCoin(x,y) {
+    const c = document.createElement('div');
+    c.className='coin-fx'; c.textContent='🪙';
+    c.style.left=(x+Math.random()*30-15)+'px';
+    c.style.top=y+'px';
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(),700);
+  }
+
+  function showRewardPopup(txt) {
+    const el = document.createElement('div');
+    el.className='reward-popup'; el.innerHTML=txt;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),1200);
+  }
+
+  // ── MARIO BUTTON ──
+  // btn listeners added in window.load
+
+  // ── WIN ──
+  function calcReward(esc) {
+    if(esc===0) return 100; if(esc===1) return 65; if(esc===2) return 40;
+    if(esc===3) return 25;  if(esc===4) return 15;
+    return Math.max(5, 10-(esc-5));
+  }
+
+  function gewonnen() {
+    const reward = calcReward(misses);
+    coins += reward;
+    coinEl.textContent = coins;
+    saveData();
+    drawSprite(document.getElementById('winSprite'), activeSkin);
+    let msg = misses===0 ? '🌟 FIRST TRY!' : misses===1 ? '⭐ 2. VERSUCH!' : `💪 NACH ${misses+1} VERSUCHEN!`;
+    document.getElementById('winText').innerHTML = `${msg}\n\n+${reward} MÜNZEN 🪙\nGESAMT: ${coins}`;
+    showRewardPopup(`+${reward} 🪙`);
+    document.getElementById('win').classList.add('show');
+  }
+
+  function neustart() {
+    tries=0; misses=0; caught=false; frozen=false;
+    countEl.textContent='0';
+    labelEl.textContent='FANG MICH!';
+    applyActiveSkin();
+    document.getElementById('win').classList.remove('show');
+    moveButton();
+  }
+
+  // ── AUTO CLICKER ──
+  function startAutoLoop() {
+    if (autoTimer) clearTimeout(autoTimer);
+    function loop() {
+      if (!autoEnabled) return;
+      caught=false; frozen=false; misses=0;
+      moveButton();
+      setTimeout(() => {
+        if (!autoEnabled) return;
+        const reward = 100;
+        coins += reward;
+        coinEl.textContent = coins;
+        saveData();
+        const rect = btn.getBoundingClientRect();
+        for (let i=0;i<4;i++) setTimeout(()=>spawnCoin(rect.left+btn.offsetWidth/2, rect.top), i*70);
+        showRewardPopup(`+${reward} 🪙`);
+        autoTimer = setTimeout(loop, 600);
+      }, 500);
+    }
+    loop();
+  }
+
+  function toggleAuto() {
+    const ab = document.getElementById('autoBtn');
+    autoEnabled = !autoEnabled;
+    ab.textContent = autoEnabled ? '🖱️ AUTO: AN ✓' : '🖱️ AUTO: AUS';
+    ab.className = autoEnabled ? 'running' : '';
+    if (autoEnabled) startAutoLoop();
+    else if (autoTimer) clearTimeout(autoTimer);
+  }
+
+  // ── CHEAT CODES ──
+  // input listeners added in init
+
+  function submitCode1() {
+    const val = document.getElementById('code1Input').value.trim();
+    if (val === '2016') {
+      document.getElementById('cheat1').classList.add('hidden');
+      document.getElementById('cheat2').classList.remove('hidden');
+      // ACTIVATE SLOW MODE
+      slowMode = true;
+      // Show auto clicker button
+      const ab = document.getElementById('autoBtn');
+      ab.classList.add('show');
+      ab.style.display = 'block';
+      autoEnabled = true;
+      ab.textContent = '🖱️ AUTO: AN ✓';
+      ab.className = 'running';
+      startAutoLoop();
+      showRewardPopup('✓ SLOW MODE AN!');
+    } else {
+      document.getElementById('code1Err').textContent = '❌ FALSCHER CODE!';
+      const inp = document.getElementById('code1Input');
+      inp.classList.add('error');
+      setTimeout(()=>inp.classList.remove('error'),400);
+    }
+  }
+
+  function skipCode1() {
+    document.getElementById('cheat1').classList.add('hidden');
+    document.getElementById('cheat2').classList.remove('hidden');
+  }
+
+  function submitCode2() {
+    const val = document.getElementById('code2Input').value.trim().toLowerCase();
+    if (val === 'admin') {
+      document.getElementById('cheat2').classList.add('hidden');
+      coins += 99999;
+      coinEl.textContent = coins;
+      saveData();
+      showRewardPopup('👑 ADMIN!<br>+99999 🪙');
+    } else {
+      document.getElementById('code2Err').textContent = '❌ FALSCHER CODE!';
+      const inp = document.getElementById('code2Input');
+      inp.classList.add('error');
+      setTimeout(()=>inp.classList.remove('error'),400);
+    }
+  }
+
+  function skipCode2() {
+    document.getElementById('cheat2').classList.add('hidden');
+  }
+
+  // ── SHOP ──
+  function openShop() {
+    document.getElementById('shopCoins').textContent = coins;
+    renderShop();
+    document.getElementById('shopModal').classList.add('show');
+  }
+  function closeShop() { document.getElementById('shopModal').classList.remove('show'); }
+
+  function renderShop() {
+    document.getElementById('shopCoins').textContent = coins;
+    const grid = document.getElementById('skinsGrid');
+    grid.innerHTML = '';
+    SKINS.forEach(skin => {
+      const isActive = skin.id===activeSkin;
+      const canAfford = coins>=skin.price;
+      let btnHTML = isActive
+        ? `<button class="skin-btn equipped">✓ AKTIV</button>`
+        : skin.owned
+          ? `<button class="skin-btn equip" onclick="equipSkin('${skin.id}')">AUSRÜSTEN</button>`
+          : canAfford
+            ? `<button class="skin-btn buy" onclick="buySkin('${skin.id}')">💰 ${skin.price}</button>`
+            : `<button class="skin-btn cantafford">🔒 ${skin.price}</button>`;
+      const card = document.createElement('div');
+      card.className = 'skin-card'+(isActive?' active':skin.owned?' owned':'');
+      card.innerHTML = `<canvas class="skin-canvas" width="16" height="16" style="width:56px;height:56px;" id="ss-${skin.id}"></canvas><p class="skin-name">${skin.name}</p>${btnHTML}`;
+      grid.appendChild(card);
+      setTimeout(()=>drawSprite(document.getElementById('ss-'+skin.id), skin.id),0);
+    });
+  }
+
+  function buySkin(id) {
+    const s = SKINS.find(x=>x.id===id);
+    if (!s||s.owned||coins<s.price) return;
+    coins -= s.price; s.owned=true;
+    coinEl.textContent=coins; equipSkin(id);
+  }
+  function equipSkin(id) { activeSkin=id; applyActiveSkin(); renderShop(); saveData(); }
+
+  // ── MODALS ──
+  function openModal(id) { document.getElementById(id).classList.add('show'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+  function openExport() {
+    const code = btoa(JSON.stringify({coins, activeSkin, ownedSkins:SKINS.filter(s=>s.owned).map(s=>s.id)}));
+    document.getElementById('exportCode').value = code;
+    openModal('exportModal');
+  }
+  function copyCode() {
+    document.getElementById('exportCode').select();
+    document.execCommand('copy');
+    showRewardPopup('✓ KOPIERT!');
+  }
+  function openImport() { document.getElementById('importCode').value=''; document.getElementById('importErr').textContent=''; openModal('importModal'); }
+  function importSave() {
+    try {
+      const d = JSON.parse(atob(document.getElementById('importCode').value.trim()));
+      if (typeof d.coins!=='number') throw 0;
+      coins=d.coins; activeSkin=d.activeSkin||'mario';
+      if (d.ownedSkins) SKINS.forEach(s=>{ s.owned=d.ownedSkins.includes(s.id)||s.id==='mario'; });
+      coinEl.textContent=coins; applyActiveSkin(); saveData();
+      closeModal('importModal'); showRewardPopup('✓ GELADEN!');
+    } catch(e) { document.getElementById('importErr').textContent='❌ UNGÜLTIGER CODE!'; }
+  }
+  function openNewAcc() { openModal('newAccModal'); }
+  function confirmNewAcc() {
+    coins=0; activeSkin='mario'; tries=0; misses=0;
+    SKINS.forEach(s=>{s.owned=s.id==='mario';});
+    coinEl.textContent=0; countEl.textContent=0;
+    applyActiveSkin(); localStorage.removeItem('marioGame');
+    closeModal('newAccModal'); showRewardPopup('✓ NEUES KONTO!');
+  }
+  function openDelCoins() { document.getElementById('delCoinsCur').textContent=coins; document.getElementById('delCoinsInput').value=''; document.getElementById('delCoinsErr').textContent=''; openModal('delCoinsModal'); }
+  function confirmDelCoins() {
+    const v=parseInt(document.getElementById('delCoinsInput').value);
+    if (isNaN(v)||v<=0) { document.getElementById('delCoinsErr').textContent='❌ UNGÜLTIG!'; return; }
+    if (v>coins) { document.getElementById('delCoinsErr').textContent='❌ ZU VIELE!'; return; }
+    coins-=v; coinEl.textContent=coins; saveData(); closeModal('delCoinsModal');
+  }
+
+  // ── TITLE SCREEN ──
+  function startGame() {
+    document.getElementById('titleScreen').style.display = 'none';
+  }
+
+  // ── INIT ──
+  window.addEventListener('load', () => {
+    loadData();
+    applyActiveSkin();
+    btn.style.left = (window.innerWidth/2 - btn.offsetWidth/2)+'px';
+    btn.style.top  = (window.innerHeight/2 - btn.offsetHeight/2)+'px';
+    document.getElementById('code1Input').addEventListener('keydown', e => { if(e.key==='Enter') submitCode1(); });
+    document.getElementById('code2Input').addEventListener('keydown', e => { if(e.key==='Enter') submitCode2(); });
+    document.getElementById('delCoinsInput').addEventListener('keydown', e => { if(e.key==='Enter') confirmDelCoins(); });
+    document.getElementById('importCode').addEventListener('keydown', e => { if(e.key==='Enter') importSave(); });
+
+    btn.addEventListener('mouseenter', () => {
+      if (frozen || caught) return;
+      misses++;
+      labelEl.textContent = MESSAGES[Math.min(misses-1, MESSAGES.length-1)];
+      frozen = true;
+      const wait = slowMode ? 4000 : 20;
+      setTimeout(() => {
+        if (!caught) { moveButton(); tries++; countEl.textContent = tries; }
+        frozen = false;
+      }, wait);
+    });
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (caught) return;
+      caught = true;
+      frozen = true;
+      const rect = btn.getBoundingClientRect();
+      for (let i=0;i<5;i++) setTimeout(()=>spawnCoin(rect.left+rect.width/2, rect.top+rect.height/2), i*60);
+      gewonnen();
+    });
+  });
+</script>
+</body>
+</html>
